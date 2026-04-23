@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Uber Eats Manager - Exam</title>
+    <link rel="stylesheet" href="../static/style.css">
+</head>
+<body>
+
+    <h1>🍔 Gestion des Commandes (DynamoDB)</h1>
+
+    <div class="card">
+        <h2>Créer une nouvelle commande</h2>
+        <input type="text" id="create-user" placeholder="ID Utilisateur (ex: user_123)">
+        <input type="text" id="create-restau" placeholder="Restaurant (ex: Pizza Mama)">
+        <input type="number" id="create-price" placeholder="Prix total (€)">
+        <button onclick="createOrder()">➕ Ajouter la commande</button>
+    </div>
+
+    <div class="card">
+        <h2>Chercher les commandes d'un client</h2>
+        <input type="text" id="search-user" placeholder="ID Utilisateur">
+        <button onclick="getOrders()">🔍 Rechercher</button>
+
+        <table id="orders-table">
+            <thead>
+                <tr>
+                    <th>ID Commande</th>
+                    <th>Restaurant</th>
+                    <th>Prix</th>
+                    <th>Statut</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody id="orders-list">
+                </tbody>
+        </table>
+    </div>
+
+    <script>
+        const API_URL = "http://localhost:5001/orders";
+
+        // C - CREATE
+        async function createOrder() {
+            const userId = document.getElementById('create-user').value;
+            const restaurant = document.getElementById('create-restau').value;
+            const price = document.getElementById('create-price').value;
+
+            if(!userId || !restaurant) return alert("Remplis les champs !");
+
+            const response = await fetch(API_URL, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ user_id: userId, restaurant: restaurant, total_price: parseFloat(price) })
+            });
+
+            if(response.ok) {
+                alert("Commande créée !");
+                document.getElementById('search-user').value = userId;
+                getOrders(); 
+            }
+        }
+
+        // R - READ
+        async function getOrders() {
+            const userId = document.getElementById('search-user').value;
+            if(!userId) return;
+
+            const response = await fetch(`${API_URL}/${userId}`);
+            const data = await response.json();
+            
+            const tbody = document.getElementById('orders-list');
+            tbody.innerHTML = "";
+
+            if(data.orders && data.orders.length > 0) {
+                data.orders.forEach(order => {
+                    tbody.innerHTML += `
+                        <tr>
+                            <td>${order.order_id}</td>
+                            <td>${order.restaurant}</td>
+                            <td>${order.total_price} €</td>
+                            <td><strong>${order.status}</strong></td>
+                            <td>
+                                <button class="btn-update" onclick="updateStatus('${order.user_id}', '${order.order_id}')">Modifier Statut</button>
+                                <button class="btn-delete" onclick="deleteOrder('${order.user_id}', '${order.order_id}')">Supprimer</button>
+                            </td>
+                        </tr>
+                    `;
+                });
+            } else {
+                tbody.innerHTML = "<tr><td colspan='5'>Aucune commande trouvée.</td></tr>";
+            }
+        }
+
+        // U - UPDATE
+        async function updateStatus(userId, orderId) {
+            const newStatus = prompt("Nouveau statut (ex: PREPARATION, EN_ROUTE, LIVRE) :");
+            if(!newStatus) return;
+
+            const response = await fetch(`${API_URL}/${userId}/${orderId}/status`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ status: newStatus })
+            });
+
+            if(response.ok) {
+                getOrders();
+            }
+        }
+
+        // D - DELETE
+        async function deleteOrder(userId, orderId) {
+            if(!confirm("Es-tu sûr de vouloir supprimer cette commande ?")) return;
+
+            const response = await fetch(`${API_URL}/${userId}/${orderId}`, {
+                method: "DELETE"
+            });
+
+            if(response.ok) {
+                getOrders();
+            }
+        }
+    </script>
+</body>
+</html>
